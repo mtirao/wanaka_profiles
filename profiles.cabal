@@ -1,6 +1,6 @@
 cabal-version: 1.12
 
--- This file has been generated from package.yaml by hpack version 0.37.0.
+-- This file has been generated from package.yaml by hpack version 0.39.6.
 --
 -- see: https://github.com/sol/hpack
 
@@ -25,12 +25,14 @@ executable profiles
       ErrorMessage
       ProfileDTO
       Views
+      ProfileAPI
       Paths_profiles
   hs-source-dirs:
       src
       src/db
       src/controller
       src/dto
+      src/api
   default-extensions:
       DuplicateRecordFields
       DeriveAnyClass
@@ -52,10 +54,13 @@ executable profiles
     , jose-jwt
     , lens
     , lens-aeson
+    , openapi3
     , postgresql-simple
     , rel8
     , resource-pool
     , scotty
+    , servant
+    , servant-openapi3
     , text
     , time
     , transformers

@@ -11,6 +11,7 @@ source-dirs:
 - src/db
 - src/controller
 - src/dto
+- src/api
 extra-source-files:
 - README.md
 default-extensions:
@@ -55,6 +56,9 @@ dependencies:
 - jose-jwt
 - hasql
 - rel8
+- servant
+- servant-openapi3
+- openapi3
 executables:
   profiles:
     main: Main.hs

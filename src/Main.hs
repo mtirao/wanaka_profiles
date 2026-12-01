@@ -14,6 +14,7 @@ import qualified Hasql.Encoders as E
 import Data.Time.Clock
 
 import ProfileController
+import ProfileAPI (profileOpenApi)
 
 -- MIDLEWARES
 
@@ -55,6 +56,8 @@ main = do
                 Left err -> putStrLn $ "Error acquiring connection: " ++ show err
                 Right pool -> scotty 3002 $ do
                     middleware logStdoutDev
+                    -- DOCS
+                    get "/api/wanaka/openapi.json" $ json profileOpenApi
                     -- PROFILE
                     get "/api/wanaka/profile/:id" $ do
                         idd <- param "id" :: ActionM TL.Text

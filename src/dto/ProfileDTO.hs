@@ -20,6 +20,8 @@ import Data.Time
 import GHC.RTS.Flags (MiscFlags(installSEHHandlers))
 import qualified Data.Maybe
 import qualified Data.ByteString.Lazy.Internal as BI
+import Data.Char (toLower)
+import Data.OpenApi (ToSchema (..), defaultSchemaOptions, fieldLabelModifier, genericDeclareNamedSchema)
 
 
 -- Profile
@@ -32,7 +34,7 @@ data ProfileDTO = ProfileDTO
     , gender :: Text
     , address :: Text
     , city :: Text
-    } deriving (Show)
+    } deriving stock (Show, Generic)
 
 -- Getters
 getCellPhone :: ProfileDTO -> T.Text
@@ -70,6 +72,11 @@ instance ToJSON ProfileDTO where
             "address" .= address,
             "city" .= city
         ]
+
+-- JSON field names are the lowercased record field names (see ToJSON above).
+instance ToSchema ProfileDTO where
+    declareNamedSchema = genericDeclareNamedSchema
+        defaultSchemaOptions { fieldLabelModifier = fmap toLower }
 
 instance FromJSON ProfileDTO where
     parseJSON (Object v) = ProfileDTO <$>

@@ -19,6 +19,11 @@ import Data.Time
 import GHC.RTS.Flags (MiscFlags(installSEHHandlers))
 import qualified Data.Maybe
 import qualified Data.ByteString.Lazy.Internal as BI
+import Control.Lens (at, (&), (.~), (?~))
+import Data.OpenApi
+    ( NamedSchema (..), OpenApiType (OpenApiObject), ToSchema (..)
+    , declareSchemaRef, properties, required, type_ )
+import Data.Proxy (Proxy (..))
 
 --ErrorMessage
 newtype ErrorMessage = ErrorMessage Text
@@ -29,3 +34,11 @@ instance ToJSON ErrorMessage where
         [
             "error" .= message
         ]
+
+instance ToSchema ErrorMessage where
+    declareNamedSchema _ = do
+        textSchema <- declareSchemaRef (Proxy :: Proxy Text)
+        return $ NamedSchema (Just "ErrorMessage") $ mempty
+            & type_ ?~ OpenApiObject
+            & properties . at "error" ?~ textSchema
+            & required .~ ["error"]
