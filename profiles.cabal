@@ -20,12 +20,15 @@ extra-source-files:
 executable profiles
   main-is: Main.hs
   other-modules:
+      Server
+      DbError
+      DbPool
       Profile
       ProfileController
-      ErrorMessage
+      ApiError
       ProfileDTO
-      Views
-      ProfileAPI
+      Api
+      ApiDocs
       Paths_profiles
   hs-source-dirs:
       src
@@ -45,12 +48,15 @@ executable profiles
   build-depends:
       MissingH
     , aeson
+    , aeson-pretty
     , base >=4.14.3.0
     , bytestring
     , bytestring-conversion
     , configurator
     , hasql
+    , http-media
     , http-types
+    , insert-ordered-containers
     , jose-jwt
     , lens
     , lens-aeson
@@ -58,9 +64,9 @@ executable profiles
     , postgresql-simple
     , rel8
     , resource-pool
-    , scotty
     , servant
     , servant-openapi3
+    , servant-server
     , text
     , time
     , transformers

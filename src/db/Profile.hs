@@ -16,12 +16,12 @@ import qualified Data.Text.Lazy as TL
 --import qualified Data.Text.Internal as TI
 import Data.Time (LocalTime)
 import GHC.Generics (Generic)
-import Hasql.Connection (Connection, ConnectionError, acquire, release, settings)
-import Hasql.Session (QueryError, run, statement)
+import Hasql.Session (statement)
 import Hasql.Statement (Statement (..))
 import Rel8
 import Prelude hiding (filter, null)
 
+import DbPool (Pool, UsageError, use)
 import ProfileDTO
 
 -- Rel8 Schemma Definitions
@@ -59,31 +59,31 @@ profileSchema = TableSchema
 
 -- Functions
 -- GET
-findProfile :: Text -> Connection -> IO (Either QueryError [Profile Result])
-findProfile userId conn = do
+findProfile :: Text -> Pool -> IO (Either UsageError [Profile Result])
+findProfile userId pool = do
                             let query = select $ do
                                             p <- each profileSchema
                                             where_ $ (p.userId ==. lit userId)
                                             return p
-                            run (statement () query ) conn
+                            use pool (statement () query)
 
 -- INSERT
-insertProfile :: ProfileDTO -> Connection -> IO (Either QueryError [Text])
-insertProfile p  conn = do
-                            run (statement () (insert1 p)) conn
+insertProfile :: Text -> ProfileDTO -> Pool -> IO (Either UsageError [Text])
+insertProfile u p pool = do
+                            use pool (statement () (insert1 u p))
 
-insert1 :: ProfileDTO -> Statement () [Text]
-insert1 p = insert $ Insert
+insert1 :: Text -> ProfileDTO -> Statement () [Text]
+insert1 u p = insert $ Insert
             { into = profileSchema
-            , rows = values [ Profile (lit $ getCellPhone p) (lit $ getEmail p) (lit $ getFirstName p) (lit $ getLastName p) (lit $ getPhone p) (lit $ getGender p) (lit $ getAddress p) (lit $ getCity p) ""]
+            , rows = values [ Profile (lit $ getCellPhone p) (lit $ getEmail p) (lit $ getFirstName p) (lit $ getLastName p) (lit $ getPhone p) (lit $ getGender p) (lit $ getAddress p) (lit $ getCity p) (lit u)]
             , returning = Projection (.userId)
             , onConflict = Abort
             }
 
 -- DELETE
-deleteProfile :: Text -> Connection -> IO (Either QueryError [Text])
-deleteProfile u conn = do
-                        run (statement () (delete1 u )) conn
+deleteProfile :: Text -> Pool -> IO (Either UsageError [Text])
+deleteProfile u pool = do
+                        use pool (statement () (delete1 u))
 
 delete1 :: Text -> Statement () [Text]
 delete1 u  = delete $ Delete
@@ -94,9 +94,9 @@ delete1 u  = delete $ Delete
             }
 
 -- UPDATE
-updateProfile :: Text -> ProfileDTO -> Connection -> IO (Either QueryError [Text])
-updateProfile u p conn = do
-                        run (statement () (update1 u p)) conn
+updateProfile :: Text -> ProfileDTO -> Pool -> IO (Either UsageError [Text])
+updateProfile u p pool = do
+                        use pool (statement () (update1 u p))
 
 update1 :: Text -> ProfileDTO -> Statement () [Text]
 update1 u p  = update $ Update

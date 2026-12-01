@@ -1,22 +1,17 @@
 module Main where
 
-import Web.Scotty
-import Network.Wai.Middleware.RequestLogger (logStdoutDev, logStdout)
-import Data.Text (Text, unpack, pack)
+import Data.Text (pack)
 import Data.Text.Encoding (encodeUtf8)
-import qualified Data.Text.Lazy as TL
-import qualified Data.Text.Internal as TI
+import qualified Data.ByteString.Lazy.Char8 as BL
 import qualified Data.Configurator as C
 import qualified Data.Configurator.Types as C
 import qualified Hasql.Connection as S
-import qualified Hasql.Decoders as D
-import qualified Hasql.Encoders as E
-import Data.Time.Clock
+import Network.Wai.Handler.Warp (run)
+import System.Environment (getArgs)
 
-import ProfileController
-import ProfileAPI (profileOpenApi)
-
--- MIDLEWARES
+import ApiDocs (apiSpecJson)
+import DbPool (acquirePool)
+import Server (app)
 
 data DbConfig = DbConfig
     { dbName     :: String
@@ -41,6 +36,13 @@ makeDbConfig conf = do
 
 main :: IO ()
 main = do
+    args <- getArgs
+    if "--openapi" `elem` args
+        then BL.putStrLn apiSpecJson
+        else runServer
+
+runServer :: IO ()
+runServer = do
     loadedConf <- C.load [C.Required "application.conf"]
     dbConf <- makeDbConfig loadedConf
     case dbConf of
@@ -51,21 +53,7 @@ main = do
                                         (encodeUtf8 $ pack $ dbUser conf)
                                         (encodeUtf8 $ pack $ dbPassword conf)
                                         (encodeUtf8 $ pack $ dbName conf)
-            result <- S.acquire connSettings
-            case result of
-                Left err -> putStrLn $ "Error acquiring connection: " ++ show err
-                Right pool -> scotty 3002 $ do
-                    middleware logStdoutDev
-                    -- DOCS
-                    get "/api/wanaka/openapi.json" $ json profileOpenApi
-                    -- PROFILE
-                    get "/api/wanaka/profile/:id" $ do
-                        idd <- param "id" :: ActionM TL.Text
-                        getProfile (TI.pack (TL.unpack idd)) pool
-                    post "/api/wanaka/profile" $ createProfile body pool
-                    delete "/api/wanaka/profile/:id" $ do
-                        idd <- param "id" :: ActionM TL.Text
-                        deleteUserProfile (TI.pack (TL.unpack idd)) pool
-                    put "/api/wanaka/profile/:id" $ do
-                        idd <- param "id" :: ActionM TL.Text
-                        updateUserProfile (TI.pack (TL.unpack idd)) body pool
+            -- 10 connections, idle ones closed after 60s; opened lazily on first use
+            pool <- acquirePool 10 60 connSettings
+            putStrLn "Starting Servant server on port 3002"
+            run 3002 (app pool)

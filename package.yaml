@@ -33,7 +33,6 @@ ghc-options:
 - -Wno-type-equality-requires-operators
 dependencies:
 - base >=4.14.3.0
-- scotty
 - bytestring
 - text
 - postgresql-simple
@@ -57,8 +56,12 @@ dependencies:
 - hasql
 - rel8
 - servant
+- servant-server
 - servant-openapi3
 - openapi3
+- insert-ordered-containers
+- aeson-pretty
+- http-media
 executables:
   profiles:
     main: Main.hs

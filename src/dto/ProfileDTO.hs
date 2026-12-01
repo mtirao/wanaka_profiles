@@ -1,3 +1,4 @@
+{-# LANGUAGE DeriveGeneric         #-}
 {-# LANGUAGE MultiParamTypeClasses #-}
 {-# LANGUAGE TypeFamilies          #-}
 {-# LANGUAGE RecordWildCards       #-}
@@ -20,7 +21,7 @@ import Data.Time
 import GHC.RTS.Flags (MiscFlags(installSEHHandlers))
 import qualified Data.Maybe
 import qualified Data.ByteString.Lazy.Internal as BI
-import Data.Char (toLower)
+import qualified Data.Char as Char
 import Data.OpenApi (ToSchema (..), defaultSchemaOptions, fieldLabelModifier, genericDeclareNamedSchema)
 
 
@@ -76,10 +77,10 @@ instance ToJSON ProfileDTO where
 -- JSON field names are the lowercased record field names (see ToJSON above).
 instance ToSchema ProfileDTO where
     declareNamedSchema = genericDeclareNamedSchema
-        defaultSchemaOptions { fieldLabelModifier = fmap toLower }
+        defaultSchemaOptions { fieldLabelModifier = fmap Char.toLower }
 
 instance FromJSON ProfileDTO where
-    parseJSON (Object v) = ProfileDTO <$>
+    parseJSON = withObject "ProfileDTO" $ \v -> ProfileDTO <$>
         v .:  "cellphone" <*>
         v .:  "email" <*>
         v .:  "firstname" <*>

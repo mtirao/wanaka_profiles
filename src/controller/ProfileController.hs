@@ -1,78 +1,60 @@
 {-# LANGUAGE OverloadedStrings #-}
 
-module ProfileController(getProfile, createProfile, deleteUserProfile, updateUserProfile) where
+module ProfileController
+    ( getProfileHandler
+    , createProfileHandler
+    , deleteProfileHandler
+    , updateProfileHandler
+    ) where
 
-import ProfileDTO
+import Control.Monad.IO.Class (liftIO)
+import Data.Text (Text)
+import Servant
 
-import Views ( jsonResponse )
-import Profile 
+import ApiError (throwApiError, internalError)
+import DbError (dbFailure)
+import DbPool (Pool)
+import Profile
+import ProfileDTO (ProfileDTO)
 
-import Web.Scotty ( body, header, status, ActionM )
-import Web.Scotty.Internal.Types (ActionT)
-import Web.Scotty.Trans (ScottyT, get, json)
+profileNotFound :: Handler a
+profileNotFound = throwApiError err404 "PROFILE_NOT_FOUND" "No profile exists for this user."
 
-import Control.Monad.IO.Class
+getProfileHandler :: Pool -> Text -> Handler ProfileDTO
+getProfileHandler pool uid = do
+    res <- liftIO $ findProfile uid pool
+    case res of
+        Left e -> dbFailure "PROFILE" e
+        Right [] -> profileNotFound
+        Right (p:_) -> return $ toProfileDTO p
 
-import qualified Data.Text.Lazy as TL
+-- user_id has no unique constraint in the DB, so check for an existing
+-- profile first (a unique index on profiles.user_id would make this race-free).
+createProfileHandler :: Pool -> Text -> ProfileDTO -> Handler NoContent
+createProfileHandler pool uid body = do
+    existing <- liftIO $ findProfile uid pool
+    case existing of
+        Left e -> dbFailure "PROFILE" e
+        Right (_:_) -> throwApiError err409 "PROFILE_ALREADY_EXISTS" "A profile already exists for this user."
+        Right [] -> return ()
+    res <- liftIO $ insertProfile uid body pool
+    case res of
+        Left e -> dbFailure "PROFILE" e
+        Right [] -> internalError  -- INSERT ... RETURNING yields one row; empty is unexpected
+        Right _ -> return NoContent
 
-import qualified Data.ByteString.Lazy.Internal as BL 
-import qualified Data.Text as T
+deleteProfileHandler :: Pool -> Text -> Handler NoContent
+deleteProfileHandler pool uid = do
+    res <- liftIO $ deleteProfile uid pool
+    case res of
+        Left e -> dbFailure "PROFILE" e
+        Right [] -> profileNotFound
+        Right _ -> return NoContent
 
-import Data.Time
-import Data.Time.Clock.POSIX
-
-import GHC.Int
-
-import Network.HTTP.Types.Status
-
-import Data.Aeson
-
-import ErrorMessage
-import Control.Lens (use)
-
---- PROFILE
-getProfile userId conn =  do
-                            result <- liftIO $ findProfile userId conn
-                            case result of
-                                    Right [] -> do
-                                            jsonResponse (ErrorMessage "User not found")
-                                            status notFound404
-                                    Right [a] ->
-                                            jsonResponse $ toProfileDTO a
-                                                 
-
-createProfile body conn =  do
-        b <- body
-        let profile = (decode b :: Maybe ProfileDTO) 
-        case profile of
-                Nothing -> status badRequest400
-                Just a -> do                   
-                            result <- liftIO $ insertProfile a conn
-                            case result of
-                                    Right [] -> do
-                                            jsonResponse (ErrorMessage "User can be created")
-                                            status forbidden403
-                                    Right [a] -> status noContent204
-                                                
-
-deleteUserProfile userId conn =  do
-                                    result <- liftIO $ deleteProfile userId conn
-                                    case result of
-                                            Right [] -> do
-                                                    jsonResponse (ErrorMessage "User not found")
-                                                    status notFound404
-                                            Right [a] -> status noContent204
-                                                
-
-updateUserProfile userId body conn =  do
-        b <- body
-        let profile = (decode b :: Maybe ProfileDTO)
-        case profile of
-            Nothing -> status badRequest400
-            Just p -> do
-                    result <- liftIO $ updateProfile userId p conn
-                    case result of
-                            Right [] -> do
-                                    jsonResponse (ErrorMessage "User not found")
-                                    status notFound404
-                            Right [a] -> status noContent204
+updateProfileHandler :: Pool -> Text -> ProfileDTO -> Handler NoContent
+updateProfileHandler pool uid body = do
+    res <- liftIO $ updateProfile uid body pool
+    case res of
+        Left e -> dbFailure "PROFILE" e
+        Right [] -> profileNotFound
+        Right _ -> return NoContent
