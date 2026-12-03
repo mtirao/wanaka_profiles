@@ -13,7 +13,7 @@ import Servant
 
 import ApiError (throwApiError, internalError)
 import DbError (dbFailure)
-import DbPool (Pool)
+import Hasql.Pool (Pool)
 import Profile
 import ProfileDTO (ProfileDTO)
 

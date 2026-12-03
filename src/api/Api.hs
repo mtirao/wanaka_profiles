@@ -2,29 +2,26 @@
 {-# LANGUAGE TypeOperators #-}
 {-# LANGUAGE OverloadedStrings #-}
 
-module Api (API, api) where
+module Api (API, ProfileAPI, api) where
 
 import Servant
 import Data.Text (Text)
 
+import Auth (JwtAuth)
 import ProfileDTO (ProfileDTO)
 
--- API definition
+-- | Operations on one profile. Mounted twice: under @/me@ and under @/{id}@.
+type ProfileAPI =
+        Get '[JSON] ProfileDTO
+    :<|> ReqBody '[JSON] ProfileDTO :> PostNoContent
+    :<|> ReqBody '[JSON] ProfileDTO :> PutNoContent
+    :<|> DeleteNoContent
+
+-- API definition. Every route needs a bearer JWT (see Auth).
+-- @/me@ is listed first so "me" is never captured as an id.
 type API =
-        "api" :> "wanaka" :> "profile"
-            :> Capture "id" Text
-            :> Get '[JSON] ProfileDTO
-    :<|> "api" :> "wanaka" :> "profile"
-            :> Capture "id" Text
-            :> ReqBody '[JSON] ProfileDTO
-            :> PostNoContent
-    :<|> "api" :> "wanaka" :> "profile"
-            :> Capture "id" Text
-            :> DeleteNoContent
-    :<|> "api" :> "wanaka" :> "profile"
-            :> Capture "id" Text
-            :> ReqBody '[JSON] ProfileDTO
-            :> PutNoContent
+        "api" :> "wanaka" :> "profile" :> "me" :> JwtAuth :> ProfileAPI
+    :<|> "api" :> "wanaka" :> "profile" :> Capture "id" Text :> JwtAuth :> ProfileAPI
 
 api :: Proxy API
 api = Proxy

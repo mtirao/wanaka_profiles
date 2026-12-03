@@ -5,12 +5,16 @@ import Data.Text.Encoding (encodeUtf8)
 import qualified Data.ByteString.Lazy.Char8 as BL
 import qualified Data.Configurator as C
 import qualified Data.Configurator.Types as C
-import qualified Hasql.Connection as S
+import qualified Hasql.Connection.Setting as Setting
+import qualified Hasql.Connection.Setting.Connection as ConnSetting
+import qualified Hasql.Pool as P
+import qualified Hasql.Pool.Config as PoolConfig
 import Network.Wai.Handler.Warp (run)
-import System.Environment (getArgs)
+import System.Environment (getArgs, lookupEnv)
+import System.Exit (die)
 
 import ApiDocs (apiSpecJson)
-import DbPool (acquirePool)
+import Auth (JwtSecret(..))
 import Server (app)
 
 data DbConfig = DbConfig
@@ -45,15 +49,27 @@ runServer :: IO ()
 runServer = do
     loadedConf <- C.load [C.Required "application.conf"]
     dbConf <- makeDbConfig loadedConf
-    case dbConf of
-        Nothing -> putStrLn "Error loading configuration"
-        Just conf -> do
-            let connSettings = S.settings (encodeUtf8 $ pack $ dbHost conf)
-                                        (fromIntegral $ dbPort conf)
-                                        (encodeUtf8 $ pack $ dbUser conf)
-                                        (encodeUtf8 $ pack $ dbPassword conf)
-                                        (encodeUtf8 $ pack $ dbName conf)
-            -- 10 connections, idle ones closed after 60s; opened lazily on first use
-            pool <- acquirePool 10 60 connSettings
+    -- JWT_SECRET env var wins over jwt.secret in application.conf; keep it out of git
+    secret <- maybe (C.lookup loadedConf "jwt.secret") (pure . Just) =<< lookupEnv "JWT_SECRET"
+    case (dbConf, secret) of
+        (Nothing, _) -> die "Error loading configuration: application.conf needs database { name user password host port }"
+        (_, Nothing) -> die "Missing JWT secret: set JWT_SECRET or jwt.secret in application.conf"
+        (Just conf, Just jwtSecret) -> do
+            -- libpq keyword/value string; values are quoted so an empty password parses
+            let kv k v = k ++ "='" ++ concatMap esc v ++ "'"
+                esc c = if c == '\\' || c == '\'' then ['\\', c] else [c]
+                connString = pack $ unwords
+                    [ kv "host" (dbHost conf), kv "port" (show (dbPort conf))
+                    , kv "user" (dbUser conf), kv "password" (dbPassword conf)
+                    , kv "dbname" (dbName conf) ]
+                connSettings = Setting.connection (ConnSetting.string connString)
+            -- connections are opened lazily on first use, so the server starts without Postgres
+            pool <- P.acquire $ PoolConfig.settings
+                [ PoolConfig.size 10
+                , PoolConfig.acquisitionTimeout 60
+                , PoolConfig.agingTimeout 60
+                , PoolConfig.idlenessTimeout 60
+                , PoolConfig.staticConnectionSettings [connSettings]
+                ]
             putStrLn "Starting Servant server on port 3002"
-            run 3002 (app pool)
+            run 3002 (app (JwtSecret (encodeUtf8 $ pack jwtSecret)) pool)

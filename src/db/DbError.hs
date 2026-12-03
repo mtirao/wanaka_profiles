@@ -9,7 +9,7 @@ import Data.Text (Text)
 import qualified Hasql.Session as S
 import Servant (Handler, err409, err422)
 
-import DbPool (UsageError(..))
+import qualified Hasql.Pool as P
 
 import ApiError (throwApiError, internalError)
 
@@ -20,7 +20,7 @@ data DbFailure
     | OtherDbError
     deriving (Show, Eq)
 
-classifyDbError :: UsageError -> DbFailure
+classifyDbError :: P.UsageError -> DbFailure
 classifyDbError err = case sqlState err of
     Just "23505" -> UniqueViolation
     Just "23503" -> ForeignKeyViolation
@@ -28,14 +28,19 @@ classifyDbError err = case sqlState err of
     Just "23514" -> ConstraintViolation
     _            -> OtherDbError
 
-sqlState :: UsageError -> Maybe ByteString
-sqlState (SessionError (S.QueryError _ _ (S.ResultError (S.ServerError code _ _ _)))) = Just code
+sqlState :: P.UsageError -> Maybe ByteString
+sqlState (P.SessionUsageError se) = case se of
+    S.QueryError _ _ ce -> fromCommand ce
+    S.PipelineError ce  -> fromCommand ce
+  where
+    fromCommand (S.ResultError (S.ServerError code _ _ _ _)) = Just code
+    fromCommand _ = Nothing
 sqlState _ = Nothing
 
 -- | Respond to a failed write/read. @entity@ prefixes the conflict code,
 -- e.g. "PROFILE" -> PROFILE_ALREADY_EXISTS. Unexpected errors are logged and
 -- returned as a generic 500 without leaking DB internals.
-dbFailure :: Text -> UsageError -> Handler a
+dbFailure :: Text -> P.UsageError -> Handler a
 dbFailure entity err = case classifyDbError err of
     UniqueViolation     -> throwApiError err409 (entity <> "_ALREADY_EXISTS") "A record with the same key already exists."
     ForeignKeyViolation -> throwApiError err422 "INVALID_REFERENCE" "The request references a record that does not exist."

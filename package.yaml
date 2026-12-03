@@ -12,6 +12,7 @@ source-dirs:
 - src/controller
 - src/dto
 - src/api
+- src/auth
 extra-source-files:
 - README.md
 default-extensions:
@@ -33,6 +34,8 @@ ghc-options:
 - -Wno-type-equality-requires-operators
 dependencies:
 - base >=4.14.3.0
+- servant
+- servant-server
 - bytestring
 - text
 - postgresql-simple
@@ -41,7 +44,6 @@ dependencies:
 - wai
 - wai-middleware-static
 - wai-extra
-- resource-pool
 - configurator
 - MissingH
 - lens
@@ -49,16 +51,14 @@ dependencies:
 - wreq
 - http-types
 - time
-- warp-tls
 - warp
 - bytestring-conversion
 - jose-jwt
 - hasql
+- hasql-pool
 - rel8
-- servant
-- servant-server
-- servant-openapi3
 - openapi3
+- servant-openapi3
 - insert-ordered-containers
 - aeson-pretty
 - http-media

@@ -22,7 +22,8 @@ import GHC.RTS.Flags (MiscFlags(installSEHHandlers))
 import qualified Data.Maybe
 import qualified Data.ByteString.Lazy.Internal as BI
 import qualified Data.Char as Char
-import Data.OpenApi (ToSchema (..), defaultSchemaOptions, fieldLabelModifier, genericDeclareNamedSchema)
+import Data.OpenApi (ToSchema (..), defaultSchemaOptions, genericDeclareNamedSchema)
+import qualified Data.OpenApi as OA
 
 
 -- Profile
@@ -77,7 +78,7 @@ instance ToJSON ProfileDTO where
 -- JSON field names are the lowercased record field names (see ToJSON above).
 instance ToSchema ProfileDTO where
     declareNamedSchema = genericDeclareNamedSchema
-        defaultSchemaOptions { fieldLabelModifier = fmap Char.toLower }
+        defaultSchemaOptions { OA.fieldLabelModifier = fmap Char.toLower }
 
 instance FromJSON ProfileDTO where
     parseJSON = withObject "ProfileDTO" $ \v -> ProfileDTO <$>

@@ -4,14 +4,16 @@
 
 module Server (app) where
 
+import Data.Text (Text)
 import Network.Wai (Application)
 import Network.Wai.Middleware.RequestLogger (logStdoutDev)
 import Servant
 
-import Api (API)
+import Api (API, ProfileAPI)
 import ApiDocs (DocsAPI, apiSpec)
 import ApiError (errorFormatters, jsonErrorMiddleware)
-import DbPool (Pool)
+import Auth (JwtSecret, authHandler, selfUserId, authorizeProfile)
+import Hasql.Pool (Pool)
 import ProfileController
 
 -- API definition lives in Api; OpenAPI spec in ApiDocs
@@ -21,14 +23,23 @@ fullApi :: Proxy FullAPI
 fullApi = Proxy
 
 -- Application entrypoint
-app :: Pool -> Application
-app pool = logStdoutDev
+app :: JwtSecret -> Pool -> Application
+app secret pool = logStdoutDev
          $ jsonErrorMiddleware
-         $ serveWithContext fullApi (errorFormatters :. EmptyContext) (pure apiSpec :<|> server pool)
+         $ serveWithContext fullApi
+               (authHandler secret :. errorFormatters :. EmptyContext)
+               (pure apiSpec :<|> server pool)
 
 -- Server implementation (same order as the `:<|>` chain in Api)
 server :: Pool -> Server API
-server pool = getProfileHandler pool
-         :<|> createProfileHandler pool
-         :<|> deleteProfileHandler pool
-         :<|> updateProfileHandler pool
+server pool = (\caller -> profileServer pool (selfUserId caller))
+         :<|> (\uid caller -> profileServer pool (authorizeProfile caller uid))
+
+-- | The profile handlers, for the user id that @resolve@ yields once the
+-- access rule passes (it throws 403 otherwise).
+profileServer :: Pool -> Handler Text -> Server ProfileAPI
+profileServer pool resolve =
+         (resolve >>= getProfileHandler pool)
+    :<|> (\body -> resolve >>= \uid -> createProfileHandler pool uid body)
+    :<|> (\body -> resolve >>= \uid -> updateProfileHandler pool uid body)
+    :<|> (resolve >>= deleteProfileHandler pool)

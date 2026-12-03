@@ -30,7 +30,11 @@ apiSpec = toOpenApi api
     & components . schemas . at "ApiError" ?~ toSchema (Proxy :: Proxy ApiError)
     & allOperations . responses . default_ ?~ Inline errorResponse
     & servers .~ ["http://localhost:3002"]
-    & describe "/api/wanaka/profile/{id}" get    "getProfile"    "Get a user's profile"
+    & describe "/api/wanaka/profile/me"   get    "getMyProfile"    "Get the caller's profile"
+    & describe "/api/wanaka/profile/me"   post   "createMyProfile" "Create the caller's profile"
+    & describe "/api/wanaka/profile/me"   put    "updateMyProfile" "Replace the caller's profile"
+    & describe "/api/wanaka/profile/me"   delete "deleteMyProfile" "Delete the caller's profile"
+    & describe "/api/wanaka/profile/{id}" get    "getProfile"   "Get a user's profile"
     & describe "/api/wanaka/profile/{id}" post   "createProfile" "Create a user's profile"
     & describe "/api/wanaka/profile/{id}" delete "deleteProfile" "Delete a user's profile"
     & describe "/api/wanaka/profile/{id}" put    "updateProfile" "Replace a user's profile"

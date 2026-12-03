@@ -1,2 +1,2 @@
-GET http://localhost:3002/api/wanaka/profile/18821804 HTTP/1.1
+GET http://localhost:3002/api/wanaka/profile/8e5c7bfd-6f18-4ed8-9d98-a9818a345740 HTTP/1.1
 content-type: application/json

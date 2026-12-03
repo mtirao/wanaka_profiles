@@ -17,11 +17,11 @@ import qualified Data.Text.Lazy as TL
 import Data.Time (LocalTime)
 import GHC.Generics (Generic)
 import Hasql.Session (statement)
-import Hasql.Statement (Statement (..))
+
 import Rel8
 import Prelude hiding (filter, null)
 
-import DbPool (Pool, UsageError, use)
+import Hasql.Pool (Pool, UsageError, use)
 import ProfileDTO
 
 -- Rel8 Schemma Definitions
@@ -43,7 +43,6 @@ deriving stock instance f ~ Rel8.Result => Show (Profile f)
 profileSchema :: TableSchema (Profile Name)
 profileSchema = TableSchema
     { name = "profiles"
-    , schema = Nothing
     , columns = Profile
         { cellPhone = "cell_phone"
         , email = "email"
@@ -65,46 +64,46 @@ findProfile userId pool = do
                                             p <- each profileSchema
                                             where_ $ (p.userId ==. lit userId)
                                             return p
-                            use pool (statement () query)
+                            use pool (statement () (run query))
 
 -- INSERT
 insertProfile :: Text -> ProfileDTO -> Pool -> IO (Either UsageError [Text])
 insertProfile u p pool = do
-                            use pool (statement () (insert1 u p))
+                            use pool (statement () (run (insert1 u p)))
 
-insert1 :: Text -> ProfileDTO -> Statement () [Text]
+insert1 :: Text -> ProfileDTO -> Rel8.Statement (Query (Expr Text))
 insert1 u p = insert $ Insert
             { into = profileSchema
             , rows = values [ Profile (lit $ getCellPhone p) (lit $ getEmail p) (lit $ getFirstName p) (lit $ getLastName p) (lit $ getPhone p) (lit $ getGender p) (lit $ getAddress p) (lit $ getCity p) (lit u)]
-            , returning = Projection (.userId)
+            , returning = Returning (.userId)
             , onConflict = Abort
             }
 
 -- DELETE
 deleteProfile :: Text -> Pool -> IO (Either UsageError [Text])
 deleteProfile u pool = do
-                        use pool (statement () (delete1 u))
+                        use pool (statement () (run (delete1 u)))
 
-delete1 :: Text -> Statement () [Text]
+delete1 :: Text -> Rel8.Statement (Query (Expr Text))
 delete1 u  = delete $ Delete
             { from = profileSchema
             , using = pure ()
             , deleteWhere = \t ui -> (ui.userId ==. lit u)
-            , returning = Projection (.userId)
+            , returning = Returning (.userId)
             }
 
 -- UPDATE
 updateProfile :: Text -> ProfileDTO -> Pool -> IO (Either UsageError [Text])
 updateProfile u p pool = do
-                        use pool (statement () (update1 u p))
+                        use pool (statement () (run (update1 u p)))
 
-update1 :: Text -> ProfileDTO -> Statement () [Text]
+update1 :: Text -> ProfileDTO -> Rel8.Statement (Query (Expr Text))
 update1 u p  = update $ Update
             { target = profileSchema
             , from = pure ()
             , set = \_ row -> Profile (lit $ getCellPhone p) (lit $ getEmail p) (lit $ getFirstName p) (lit $ getLastName p) (lit $ getPhone p) (lit $ getGender p) (lit $ getAddress p) (lit $ getCity p) row.userId
             , updateWhere = \t ui -> (ui.userId ==. lit u)
-            , returning = Projection (.userId)
+            , returning = Returning (.userId)
             }
 
 -- Helpers
